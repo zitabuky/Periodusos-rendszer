@@ -37,7 +37,7 @@ Egy modern, interaktív periódusos rendszer alkalmazás 3D atom-vizualizációv
 
 ## 🚀 Használat
 
-1. **Letöltés**: Töltsd le a `periodikus_rendszer_javitva.html` fájlt
+1. **Letöltés**: Töltsd le a `index.html` fájlt
 2. **Megnyitás**: Nyisd meg a fájlt bármely modern böngészőben
 3. **Interakció**: 
    - Kattints egy elemre az információk megjelenítéséhez
@@ -89,7 +89,7 @@ Ez a projekt szabadon használható oktatási célokra.
 
 ## 👩‍💻 Készítette
 
-Zita Búky - innoGold Pro Kft.
+Zita Büky
 
 ## 📞 Kapcsolat
 
