@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktív Periódusos Rendszer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            overflow-x: auto;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .periodic-table {
+            display: grid;
+            grid-template-columns: repeat(18, 1fr);
+            gap: 2px;
+            margin-bottom: 30px;
+            min-width: 1200px;
+        }
+
+        .element {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            height: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .element:hover {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255,255,255,0.3);
+        }
+
+        .element.selected {
+            background: rgba(255,215,0,0.3);
+            border-color: gold;
+            box-shadow: 0 0 20px rgba(255,215,0,0.5);
+        }
+
+        .element .symbol {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+
+        .element .number {
+            font-size: 10px;
+            opacity: 0.8;
+        }
+
+        .element .name {
+            font-size: 8px;
+            opacity: 0.7;
+        }
+
+        /* Szín kategóriák */
+        .alkali { background: rgba(255, 99, 132, 0.3); }
+        .alkaline-earth { background: rgba(255, 159, 64, 0.3); }
+        .transition { background: rgba(255, 205, 86, 0.3); }
+        .post-transition { background: rgba(75, 192, 192, 0.3); }
+        .metalloid { background: rgba(54, 162, 235, 0.3); }
+        .nonmetal { background: rgba(153, 102, 255, 0.3); }
+        .halogen { background: rgba(255, 99, 255, 0.3); }
+        .noble-gas { background: rgba(201, 203, 207, 0.3); }
+        .lanthanide { background: rgba(255, 193, 7, 0.3); }
+        .actinide { background: rgba(156, 39, 176, 0.3); }
+
+        .atom-viewer {
+            background: rgba(0,0,0,0.8);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .atom-info {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .element-details {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .element-details h3 {
+            color: gold;
+            margin-bottom: 10px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #atom-canvas {
+            width: 100%;
+            height: 400px;
+            border-radius: 10px;
+            background: radial-gradient(circle at center, #000428 0%, #004e92 100%);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-2px);
+        }
+
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 20px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Periódusos Rendszer</h1>
+        
+        <div class="periodic-table" id="periodic-table">
+            <!-- Az elemek itt lesznek dinamikusan generálva -->
+        </div>
+
+        <div class="legend">
+            <div class="legend-item"><div class="legend-color alkali"></div>Alkálifémek</div>
+            <div class="legend-item"><div class="legend-color alkaline-earth"></div>Alkáliföldfémek</div>
+            <div class="legend-item"><div class="legend-color transition"></div>Átmeneti fémek</div>
+            <div class="legend-item"><div class="legend-color post-transition"></div>Fémek</div>
+            <div class="legend-item"><div class="legend-color metalloid"></div>Félvezetők</div>
+            <div class="legend-item"><div class="legend-color nonmetal"></div>Nemfémek</div>
+            <div class="legend-item"><div class="legend-color halogen"></div>Halogének</div>
+            <div class="legend-item"><div class="legend-color noble-gas"></div>Nemesgázok</div>
+        </div>
+
+        <div class="atom-viewer">
+            <div class="atom-info">
+                <div class="element-details" id="element-details">
+                    <h3>Válassz egy elemet!</h3>
+                    <p>Kattints egy elemre a periódusos rendszerben a részletek megtekintéséhez.</p>
+                </div>
+                <div>
+                    <canvas id="atom-canvas"></canvas>
+                    <div class="controls">
+                        <button onclick="toggleRotation()">Forgatás be/ki</button>
+                        <button onclick="toggleElectrons()">Elektronok be/ki</button>
+                        <button onclick="resetView()">Alaphelyzet</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Kémiai elemek teljes adatbázisa (1-118)
+        const elements = [
+            // 1. periódus
+            {number: 1, symbol: 'H', name: 'Hidrogén', mass: 1.008, category: 'nonmetal', period: 1, group: 1},
+            {number: 2, symbol: 'He', name: 'Hélium', mass: 4.003, category: 'noble-gas', period: 1, group: 18},
+            
+            // 2. periódus
+            {number: 3, symbol: 'Li', name: 'Lítium', mass: 6.94, category: 'alkali', period: 2, group: 1},
+            {number: 4, symbol: 'Be', name: 'Berillium', mass: 9.01, category: 'alkaline-earth', period: 2, group: 2},
+            {number: 5, symbol: 'B', name: 'Bór', mass: 10.81, category: 'metalloid', period: 2, group: 13},
+            {number: 6, symbol: 'C', name: 'Szén', mass: 12.01, category: 'nonmetal', period: 2, group: 14},
+            {number: 7, symbol: 'N', name: 'Nitrogén', mass: 14.01, category: 'nonmetal', period: 2, group: 15},
+            {number: 8, symbol: 'O', name: 'Oxigén', mass: 16.00, category: 'nonmetal', period: 2, group: 16},
+            {number: 9, symbol: 'F', name: 'Fluor', mass: 19.00, category: 'halogen', period: 2, group: 17},
+            {number: 10, symbol: 'Ne', name: 'Neon', mass: 20.18, category: 'noble-gas', period: 2, group: 18},
+            
+            // 3. periódus
+            {number: 11, symbol: 'Na', name: 'Nátrium', mass: 22.99, category: 'alkali', period: 3, group: 1},
+            {number: 12, symbol: 'Mg', name: 'Magnézium', mass: 24.31, category: 'alkaline-earth', period: 3, group: 2},
+            {number: 13, symbol: 'Al', name: 'Alumínium', mass: 26.98, category: 'post-transition', period: 3, group: 13},
+            {number: 14, symbol: 'Si', name: 'Szilícium', mass: 28.09, category: 'metalloid', period: 3, group: 14},
+            {number: 15, symbol: 'P', name: 'Foszfor', mass: 30.97, category: 'nonmetal', period: 3, group: 15},
+            {number: 16, symbol: 'S', name: 'Kén', mass: 32.07, category: 'nonmetal', period: 3, group: 16},
+            {number: 17, symbol: 'Cl', name: 'Klór', mass: 35.45, category: 'halogen', period: 3, group: 17},
+            {number: 18, symbol: 'Ar', name: 'Argon', mass: 39.95, category: 'noble-gas', period: 3, group: 18},
+            
+            // 4. periódus
+            {number: 19, symbol: 'K', name: 'Kálium', mass: 39.10, category: 'alkali', period: 4, group: 1},
+            {number: 20, symbol: 'Ca', name: 'Kalcium', mass: 40.08, category: 'alkaline-earth', period: 4, group: 2},
+            {number: 21, symbol: 'Sc', name: 'Szkandium', mass: 44.96, category: 'transition', period: 4, group: 3},
+            {number: 22, symbol: 'Ti', name: 'Titán', mass: 47.87, category: 'transition', period: 4, group: 4},
+            {number: 23, symbol: 'V', name: 'Vanádium', mass: 50.94, category: 'transition', period: 4, group: 5},
+            {number: 24, symbol: 'Cr', name: 'Króm', mass: 51.996, category: 'transition', period: 4, group: 6},
+            {number: 25, symbol: 'Mn', name: 'Mangán', mass: 54.94, category: 'transition', period: 4, group: 7},
+            {number: 26, symbol: 'Fe', name: 'Vas', mass: 55.85, category: 'transition', period: 4, group: 8},
+            {number: 27, symbol: 'Co', name: 'Kobalt', mass: 58.93, category: 'transition', period: 4, group: 9},
+            {number: 28, symbol: 'Ni', name: 'Nikkel', mass: 58.69, category: 'transition', period: 4, group: 10},
+            {number: 29, symbol: 'Cu', name: 'Réz', mass: 63.55, category: 'transition', period: 4, group: 11},
+            {number: 30, symbol: 'Zn', name: 'Cink', mass: 65.38, category: 'transition', period: 4, group: 12},
+            {number: 31, symbol: 'Ga', name: 'Gallium', mass: 69.72, category: 'post-transition', period: 4, group: 13},
+            {number: 32, symbol: 'Ge', name: 'Germánium', mass: 72.63, category: 'metalloid', period: 4, group: 14},
+            {number: 33, symbol: 'As', name: 'Arzén', mass: 74.92, category: 'metalloid', period: 4, group: 15},
+            {number: 34, symbol: 'Se', name: 'Szelén', mass: 78.97, category: 'nonmetal', period: 4, group: 16},
+            {number: 35, symbol: 'Br', name: 'Bróm', mass: 79.90, category: 'halogen', period: 4, group: 17},
+            {number: 36, symbol: 'Kr', name: 'Kripton', mass: 83.80, category: 'noble-gas', period: 4, group: 18},
+            
+            // 5. periódus
+            {number: 37, symbol: 'Rb', name: 'Rubídium', mass: 85.47, category: 'alkali', period: 5, group: 1},
+            {number: 38, symbol: 'Sr', name: 'Stroncium', mass: 87.62, category: 'alkaline-earth', period: 5, group: 2},
+            {number: 39, symbol: 'Y', name: 'Ittrium', mass: 88.91, category: 'transition', period: 5, group: 3},
+            {number: 40, symbol: 'Zr', name: 'Cirkónium', mass: 91.22, category: 'transition', period: 5, group: 4},
+            {number: 41, symbol: 'Nb', name: 'Nióbium', mass: 92.91, category: 'transition', period: 5, group: 5},
+            {number: 42, symbol: 'Mo', name: 'Molibdén', mass: 95.95, category: 'transition', period: 5, group: 6},
+            {number: 43, symbol: 'Tc', name: 'Technécium', mass: 98, category: 'transition', period: 5, group: 7},
+            {number: 44, symbol: 'Ru', name: 'Ruténium', mass: 101.07, category: 'transition', period: 5, group: 8},
+            {number: 45, symbol: 'Rh', name: 'Ródium', mass: 102.91, category: 'transition', period: 5, group: 9},
+            {number: 46, symbol: 'Pd', name: 'Palládium', mass: 106.42, category: 'transition', period: 5, group: 10},
+            {number: 47, symbol: 'Ag', name: 'Ezüst', mass: 107.87, category: 'transition', period: 5, group: 11},
+            {number: 48, symbol: 'Cd', name: 'Kadmium', mass: 112.41, category: 'transition', period: 5, group: 12},
+            {number: 49, symbol: 'In', name: 'Indium', mass: 114.82, category: 'post-transition', period: 5, group: 13},
+            {number: 50, symbol: 'Sn', name: 'Ón', mass: 118.71, category: 'post-transition', period: 5, group: 14},
+            {number: 51, symbol: 'Sb', name: 'Antimon', mass: 121.76, category: 'metalloid', period: 5, group: 15},
+            {number: 52, symbol: 'Te', name: 'Tellúr', mass: 127.60, category: 'metalloid', period: 5, group: 16},
+            {number: 53, symbol: 'I', name: 'Jód', mass: 126.90, category: 'halogen', period: 5, group: 17},
+            {number: 54, symbol: 'Xe', name: 'Xenon', mass: 131.29, category: 'noble-gas', period: 5, group: 18},
+            
+            // 6. periódus
+            {number: 55, symbol: 'Cs', name: 'Cézium', mass: 132.91, category: 'alkali', period: 6, group: 1},
+            {number: 56, symbol: 'Ba', name: 'Bárium', mass: 137.33, category: 'alkaline-earth', period: 6, group: 2},
+            {number: 57, symbol: 'La', name: 'Lantán', mass: 138.91, category: 'lanthanide', period: 6, group: 3},
+            {number: 58, symbol: 'Ce', name: 'Cérium', mass: 140.12, category: 'lanthanide', period: 6, group: 3},
+            {number: 59, symbol: 'Pr', name: 'Prazeodímium', mass: 140.91, category: 'lanthanide', period: 6, group: 3},
+            {number: 60, symbol: 'Nd', name: 'Neodímium', mass: 144.24, category: 'lanthanide', period: 6, group: 3},
+            {number: 61, symbol: 'Pm', name: 'Promécium', mass: 145, category: 'lanthanide', period: 6, group: 3},
+            {number: 62, symbol: 'Sm', name: 'Szamárium', mass: 150.36, category: 'lanthanide', period: 6, group: 3},
+            {number: 63, symbol: 'Eu', name: 'Európium', mass: 151.96, category: 'lanthanide', period: 6, group: 3},
+            {number: 64, symbol: 'Gd', name: 'Gadolínium', mass: 157.25, category: 'lanthanide', period: 6, group: 3},
+            {number: 65, symbol: 'Tb', name: 'Terbium', mass: 158.93, category: 'lanthanide', period: 6, group: 3},
+            {number: 66, symbol: 'Dy', name: 'Diszprózium', mass: 162.50, category: 'lanthanide', period: 6, group: 3},
+            {number: 67, symbol: 'Ho', name: 'Holmium', mass: 164.93, category: 'lanthanide', period: 6, group: 3},
+            {number: 68, symbol: 'Er', name: 'Erbium', mass: 167.26, category: 'lanthanide', period: 6, group: 3},
+            {number: 69, symbol: 'Tm', name: 'Túlium', mass: 168.93, category: 'lanthanide', period: 6, group: 3},
+            {number: 70, symbol: 'Yb', name: 'Itterbium', mass: 173.05, category: 'lanthanide', period: 6, group: 3},
+            {number: 71, symbol: 'Lu', name: 'Lutécium', mass: 174.97, category: 'lanthanide', period: 6, group: 3},
+            {number: 72, symbol: 'Hf', name: 'Hafnium', mass: 178.49, category: 'transition', period: 6, group: 4},
+            {number: 73, symbol: 'Ta', name: 'Tantál', mass: 180.95, category: 'transition', period: 6, group: 5},
+            {number: 74, symbol: 'W', name: 'Wolfram', mass: 183.84, category: 'transition', period: 6, group: 6},
+            {number: 75, symbol: 'Re', name: 'Rénium', mass: 186.21, category: 'transition', period: 6, group: 7},
+            {number: 76, symbol: 'Os', name: 'Ozmium', mass: 190.23, category: 'transition', period: 6, group: 8},
+            {number: 77, symbol: 'Ir', name: 'Irídium', mass: 192.22, category: 'transition', period: 6, group: 9},
+            {number: 78, symbol: 'Pt', name: 'Platina', mass: 195.08, category: 'transition', period: 6, group: 10},
+            {number: 79, symbol: 'Au', name: 'Arany', mass: 196.97, category: 'transition', period: 6, group: 11},
+            {number: 80, symbol: 'Hg', name: 'Higany', mass: 200.59, category: 'transition', period: 6, group: 12},
+            {number: 81, symbol: 'Tl', name: 'Tallium', mass: 204.38, category: 'post-transition', period: 6, group: 13},
+            {number: 82, symbol: 'Pb', name: 'Ólom', mass: 207.2, category: 'post-transition', period: 6, group: 14},
+            {number: 83, symbol: 'Bi', name: 'Bizmut', mass: 208.98, category: 'post-transition', period: 6, group: 15},
+            {number: 84, symbol: 'Po', name: 'Polónium', mass: 209, category: 'post-transition', period: 6, group: 16},
+            {number: 85, symbol: 'At', name: 'Asztácium', mass: 210, category: 'halogen', period: 6, group: 17},
+            {number: 86, symbol: 'Rn', name: 'Radon', mass: 222, category: 'noble-gas', period: 6, group: 18},
+            
+            // 7. periódus
+            {number: 87, symbol: 'Fr', name: 'Francium', mass: 223, category: 'alkali', period: 7, group: 1},
+            {number: 88, symbol: 'Ra', name: 'Rádium', mass: 226, category: 'alkaline-earth', period: 7, group: 2},
+            {number: 89, symbol: 'Ac', name: 'Aktínium', mass: 227, category: 'actinide', period: 7, group: 3},
+            {number: 90, symbol: 'Th', name: 'Tórium', mass: 232.04, category: 'actinide', period: 7, group: 3},
+            {number: 91, symbol: 'Pa', name: 'Protaktínium', mass: 231.04, category: 'actinide', period: 7, group: 3},
+            {number: 92, symbol: 'U', name: 'Urán', mass: 238.03, category: 'actinide', period: 7, group: 3},
+            {number: 93, symbol: 'Np', name: 'Neptúnium', mass: 237, category: 'actinide', period: 7, group: 3},
+            {number: 94, symbol: 'Pu', name: 'Plutónium', mass: 244, category: 'actinide', period: 7, group: 3},
+            {number: 95, symbol: 'Am', name: 'Amerícium', mass: 243, category: 'actinide', period: 7, group: 3},
+            {number: 96, symbol: 'Cm', name: 'Kúrium', mass: 247, category: 'actinide', period: 7, group: 3},
+            {number: 97, symbol: 'Bk', name: 'Berkélium', mass: 247, category: 'actinide', period: 7, group: 3},
+            {number: 98, symbol: 'Cf', name: 'Kalifornium', mass: 251, category: 'actinide', period: 7, group: 3},
+            {number: 99, symbol: 'Es', name: 'Einsteinium', mass: 252, category: 'actinide', period: 7, group: 3},
+            {number: 100, symbol: 'Fm', name: 'Fermium', mass: 257, category: 'actinide', period: 7, group: 3},
+            {number: 101, symbol: 'Md', name: 'Mendelévium', mass: 258, category: 'actinide', period: 7, group: 3},
+            {number: 102, symbol: 'No', name: 'Nobélium', mass: 259, category: 'actinide', period: 7, group: 3},
+            {number: 103, symbol: 'Lr', name: 'Laurencium', mass: 266, category: 'actinide', period: 7, group: 3},
+            {number: 104, symbol: 'Rf', name: 'Rutherfordium', mass: 267, category: 'transition', period: 7, group: 4},
+            {number: 105, symbol: 'Db', name: 'Dubnium', mass: 270, category: 'transition', period: 7, group: 5},
+            {number: 106, symbol: 'Sg', name: 'Sziborgium', mass: 271, category: 'transition', period: 7, group: 6},
+            {number: 107, symbol: 'Bh', name: 'Bohrium', mass: 270, category: 'transition', period: 7, group: 7},
+            {number: 108, symbol: 'Hs', name: 'Hasszium', mass: 277, category: 'transition', period: 7, group: 8},
+            {number: 109, symbol: 'Mt', name: 'Meitnerium', mass: 278, category: 'transition', period: 7, group: 9},
+            {number: 110, symbol: 'Ds', name: 'Darmstadtium', mass: 281, category: 'transition', period: 7, group: 10},
+            {number: 111, symbol: 'Rg', name: 'Roentgenium', mass: 282, category: 'transition', period: 7, group: 11},
+            {number: 112, symbol: 'Cn', name: 'Koperníkium', mass: 285, category: 'transition', period: 7, group: 12},
+            {number: 113, symbol: 'Nh', name: 'Nihónium', mass: 286, category: 'post-transition', period: 7, group: 13},
+            {number: 114, symbol: 'Fl', name: 'Flerovium', mass: 289, category: 'post-transition', period: 7, group: 14},
+            {number: 115, symbol: 'Mc', name: 'Moskovium', mass: 290, category: 'post-transition', period: 7, group: 15},
+            {number: 116, symbol: 'Lv', name: 'Livermorium', mass: 293, category: 'post-transition', period: 7, group: 16},
+            {number: 117, symbol: 'Ts', name: 'Tennesszin', mass: 294, category: 'halogen', period: 7, group: 17},
+            {number: 118, symbol: 'Og', name: 'Oganesson', mass: 294, category: 'noble-gas', period: 7, group: 18}
+        ];
+
+        // Three.js változók
+        let scene, camera, renderer, atomGroup;
+        let isRotating = true;
+        let showElectrons = true;
+        let selectedElement = null;
+
+        // Periódusos rendszer generálása
+        function generatePeriodicTable() {
+            const table = document.getElementById('periodic-table');
+            
+            // Üres cellák létrehozása (18x9 grid + lanthanide/actinide sorok)
+            for (let i = 0; i < 162; i++) {
+                const cell = document.createElement('div');
+                cell.style.visibility = 'hidden';
+                table.appendChild(cell);
+            }
+
+            // Elemek elhelyezése
+            elements.forEach(element => {
+                let index;
+                
+                // Lanthanoidák és aktinoidák külön kezelése
+                if (element.number >= 58 && element.number <= 71) {
+                    // Lanthanoidák (Ce-Lu): 8. sor, 4-17. oszlop
+                    index = 7 * 18 + (element.number - 58 + 3);
+                } else if (element.number >= 90 && element.number <= 103) {
+                    // Aktinoidák (Th-Lr): 9. sor, 4-17. oszlop
+                    index = 8 * 18 + (element.number - 90 + 3);
+                } else {
+                    // Normál elhelyezés
+                    index = (element.period - 1) * 18 + (element.group - 1);
+                }
+                
+                const elementDiv = document.createElement('div');
+                elementDiv.className = `element ${element.category}`;
+                elementDiv.innerHTML = `
+                    <div class="number">${element.number}</div>
+                    <div class="symbol">${element.symbol}</div>
+                    <div class="name">${element.name}</div>
+                `;
+                
+                elementDiv.addEventListener('click', () => selectElement(element));
+                
+                if (table.children[index]) {
+                    table.children[index].replaceWith(elementDiv);
+                }
+            });
+        }
+
+        function selectElement(element) {
+            // Korábbi kiválasztás eltávolítása
+            document.querySelectorAll('.element.selected').forEach(el => {
+                el.classList.remove('selected');
+            });
+
+            // Új elem kiválasztása
+            event.target.closest('.element').classList.add('selected');
+            selectedElement = element;
+
+            // Részletek frissítése
+            updateElementDetails(element);
+
+            // 3D atom frissítése
+            create3DAtom(element);
+        }
+
+        function updateElementDetails(element) {
+            const details = document.getElementById('element-details');
+            const protons = element.number;
+            const neutrons = Math.round(element.mass) - protons;
+            const electrons = protons;
+            const shells = getElectronShells(electrons);
+
+            // Elektronhéjak szöveges megjelenítése
+            const shellsText = shells.map((count, index) => {
+                const shellNames = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+                return `${shellNames[index] || (index + 1)}: ${count}`;
+            }).join(', ');
+
+            details.innerHTML = `
+                <h3>${element.name} (${element.symbol})</h3>
+                <div class="detail-row">
+                    <span>Rendszám:</span>
+                    <span>${element.number}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Atomtömeg:</span>
+                    <span>${element.mass} u</span>
+                </div>
+                <div class="detail-row">
+                    <span>Protonok:</span>
+                    <span>${protons}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Neutronok:</span>
+                    <span>${neutrons}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Elektronok:</span>
+                    <span>${electrons}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Elektronhéjak:</span>
+                    <span>${shellsText}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Elektronkonfiguráció:</span>
+                    <span>${shells.join('-')}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Periódus:</span>
+                    <span>${element.period}</span>
+                </div>
+                <div class="detail-row">
+                    <span>Csoport:</span>
+                    <span>${element.group}</span>
+                </div>
+            `;
+        }
+
+        // 3D inicializálás
+        function init3D() {
+            const canvas = document.getElementById('atom-canvas');
+            
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setClearColor(0x000428);
+
+            // Világítás
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(10, 10, 5);
+            scene.add(directionalLight);
+
+            camera.position.z = 15;
+
+            // Üres atom csoport
+            atomGroup = new THREE.Group();
+            scene.add(atomGroup);
+
+            animate();
+        }
+
+        function create3DAtom(element) {
+            // Korábbi atom eltávolítása
+            while(atomGroup.children.length > 0) {
+                atomGroup.remove(atomGroup.children[0]);
+            }
+
+            const protons = element.number;
+            const neutrons = Math.round(element.mass) - protons;
+            const electrons = protons;
+
+            // Atommag létrehozása
+            createNucleus(protons, neutrons);
+
+            // Elektronhéjak és elektronok
+            if (showElectrons) {
+                createElectronShells(electrons);
+            }
+        }
+
+        function createNucleus(protons, neutrons) {
+            const nucleusGroup = new THREE.Group();
+            const nucleusRadius = Math.max(0.8, Math.pow(protons + neutrons, 1/3) * 0.4);
+            
+            // Protonok elhelyezése (piros)
+            for (let i = 0; i < protons; i++) {
+                const protonGeometry = new THREE.SphereGeometry(0.2, 12, 12);
+                const protonMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0xff3333,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const proton = new THREE.Mesh(protonGeometry, protonMaterial);
+                
+                // Fibonacci sphere eloszlás a magban
+                const phi = Math.acos(1 - 2 * i / protons);
+                const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+                
+                proton.position.x = nucleusRadius * Math.sin(phi) * Math.cos(theta);
+                proton.position.y = nucleusRadius * Math.sin(phi) * Math.sin(theta);
+                proton.position.z = nucleusRadius * Math.cos(phi);
+                
+                nucleusGroup.add(proton);
+            }
+            
+            // Neutronok elhelyezése (szürke)
+            for (let i = 0; i < neutrons; i++) {
+                const neutronGeometry = new THREE.SphereGeometry(0.2, 12, 12);
+                const neutronMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0x888888,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const neutron = new THREE.Mesh(neutronGeometry, neutronMaterial);
+                
+                // Fibonacci sphere eloszlás a magban
+                const phi = Math.acos(1 - 2 * i / neutrons);
+                const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+                
+                neutron.position.x = nucleusRadius * Math.sin(phi) * Math.cos(theta);
+                neutron.position.y = nucleusRadius * Math.sin(phi) * Math.sin(theta);
+                neutron.position.z = nucleusRadius * Math.cos(phi);
+                
+                nucleusGroup.add(neutron);
+            }
+            
+            atomGroup.add(nucleusGroup);
+        }
+
+        function createElectronShells(electrons) {
+            const shells = getElectronShells(electrons);
+            
+            shells.forEach((shellElectrons, shellIndex) => {
+                const radius = 4 + shellIndex * 2;
+                
+                // Pálya (gyűrű)
+                const orbitGeometry = new THREE.RingGeometry(radius - 0.05, radius + 0.05, 64);
+                const orbitMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x4444ff, 
+                    opacity: 0.3, 
+                    transparent: true,
+                    side: THREE.DoubleSide
+                });
+                const orbit = new THREE.Mesh(orbitGeometry, orbitMaterial);
+                orbit.rotation.x = Math.PI / 2;
+                atomGroup.add(orbit);
+                
+                // Elektronok a pályán
+                for (let i = 0; i < shellElectrons; i++) {
+                    const electronGeometry = new THREE.SphereGeometry(0.15, 8, 8);
+                    const electronMaterial = new THREE.MeshLambertMaterial({ color: 0x44ff44 });
+                    const electron = new THREE.Mesh(electronGeometry, electronMaterial);
+                    
+                    const angle = (i / shellElectrons) * Math.PI * 2;
+                    electron.position.x = Math.cos(angle) * radius;
+                    electron.position.z = Math.sin(angle) * radius;
+                    electron.position.y = (Math.random() - 0.5) * 0.5;
+                    
+                    atomGroup.add(electron);
+                }
+            });
+        }
+
+        function getElectronShells(totalElectrons) {
+            const shells = [];
+            let remaining = totalElectrons;
+            
+            // Elektronhéjak maximális kapacitása (valósághűbb modell)
+            const shellCapacities = [
+                2,   // K héj (1s²)
+                8,   // L héj (2s² 2p⁶)
+                18,  // M héj (3s² 3p⁶ 3d¹⁰)
+                32,  // N héj (4s² 4p⁶ 4d¹⁰ 4f¹⁴)
+                32,  // O héj (5s² 5p⁶ 5d¹⁰ 5f¹⁴)
+                18,  // P héj (6s² 6p⁶ 6d¹⁰)
+                8    // Q héj (7s² 7p⁶)
+            ];
+            
+            // Egyszerűsített betöltés héjak szerint
+            for (let i = 0; i < shellCapacities.length && remaining > 0; i++) {
+                const electronsInShell = Math.min(remaining, shellCapacities[i]);
+                shells[i] = electronsInShell;
+                remaining -= electronsInShell;
+            }
+            
+            // Csak a nem üres héjakat adjuk vissza
+            return shells.filter(count => count > 0);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (isRotating && atomGroup) {
+                atomGroup.rotation.y += 0.005;
+                atomGroup.rotation.x += 0.002;
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        // Vezérlő funkciók
+        function toggleRotation() {
+            isRotating = !isRotating;
+        }
+
+        function toggleElectrons() {
+            showElectrons = !showElectrons;
+            if (selectedElement) {
+                create3DAtom(selectedElement);
+            }
+        }
+
+        function resetView() {
+            if (atomGroup) {
+                atomGroup.rotation.set(0, 0, 0);
+            }
+            camera.position.set(0, 0, 15);
+            camera.lookAt(0, 0, 0);
+        }
+
+        // Ablak átméretezés kezelése
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('atom-canvas');
+            camera.aspect = canvas.clientWidth / canvas.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+        });
+
+        // Inicializálás
+        document.addEventListener('DOMContentLoaded', () => {
+            generatePeriodicTable();
+            init3D();
+        });
+    </script>
+</body>
+</html>
