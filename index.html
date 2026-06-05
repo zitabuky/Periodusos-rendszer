@@ -376,12 +376,12 @@
                 let index;
                 
                 // Lanthanoidák és aktinoidák külön kezelése
-                if (element.number >= 58 && element.number <= 71) {
-                    // Lanthanoidák (Ce-Lu): 8. sor, 4-17. oszlop
-                    index = 7 * 18 + (element.number - 58 + 3);
-                } else if (element.number >= 90 && element.number <= 103) {
-                    // Aktinoidák (Th-Lr): 9. sor, 4-17. oszlop
-                    index = 8 * 18 + (element.number - 90 + 3);
+                if (element.number >= 57 && element.number <= 71) {
+                    // Lanthanoidák (La-Lu): 8. sor, 4-17. oszlop
+                    index = 7 * 18 + (element.number - 57 + 3);
+                } else if (element.number >= 89 && element.number <= 103) {
+                    // Aktinoidák (Ac-Lr): 9. sor, 4-17. oszlop
+                    index = 8 * 18 + (element.number - 89 + 3);
                 } else {
                     // Normál elhelyezés
                     index = (element.period - 1) * 18 + (element.group - 1);
@@ -395,7 +395,7 @@
                     <div class="name">${element.name}</div>
                 `;
                 
-                elementDiv.addEventListener('click', () => selectElement(element));
+                elementDiv.addEventListener('click', (e) => selectElement(element, e));
                 
                 if (table.children[index]) {
                     table.children[index].replaceWith(elementDiv);
@@ -403,14 +403,15 @@
             });
         }
 
-        function selectElement(element) {
+        function selectElement(element, e) {
             // Korábbi kiválasztás eltávolítása
             document.querySelectorAll('.element.selected').forEach(el => {
                 el.classList.remove('selected');
             });
 
             // Új elem kiválasztása
-            event.target.closest('.element').classList.add('selected');
+            const selectedEl = e && e.target ? e.target.closest('.element') : null;
+            if (selectedEl) selectedEl.classList.add('selected');
             selectedElement = element;
 
             // Részletek frissítése
@@ -477,11 +478,16 @@
         // 3D inicializálás
         function init3D() {
             const canvas = document.getElementById('atom-canvas');
-            
+            if (!canvas) {
+                console.error('Canvas elem nem található');
+                return;
+            }
+
+            try {
             scene = new THREE.Scene();
-            camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight || 1, 0.1, 1000);
             renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-            
+
             renderer.setSize(canvas.clientWidth, canvas.clientHeight);
             renderer.setClearColor(0x000428);
 
@@ -500,6 +506,9 @@
             scene.add(atomGroup);
 
             animate();
+            } catch (err) {
+                console.error('3D inicializálás sikertelen:', err);
+            }
         }
 
         function create3DAtom(element) {
@@ -663,10 +672,14 @@
 
         // Ablak átméretezés kezelése
         window.addEventListener('resize', () => {
+            if (!camera || !renderer) return;
             const canvas = document.getElementById('atom-canvas');
-            camera.aspect = canvas.clientWidth / canvas.clientHeight;
+            if (!canvas) return;
+            const width = canvas.clientWidth || window.innerWidth;
+            const height = canvas.clientHeight || window.innerHeight;
+            camera.aspect = width / height;
             camera.updateProjectionMatrix();
-            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setSize(width, height);
         });
 
         // Inicializálás
